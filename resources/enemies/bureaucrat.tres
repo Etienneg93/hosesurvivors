@@ -24,5 +24,6 @@ shield_regen_delay = 4.0
 xp_value = 40
 coin_chance = 1.0
 drops_crate = true
+reroll_drops = 1
 anim_fps = 3.0
 death_color = Color(0.24, 0.27, 0.38, 1)

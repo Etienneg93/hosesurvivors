@@ -33,6 +33,7 @@ func _ready() -> void:
 
 	Events.level_up.connect(_on_level_up)
 	Events.crate_collected.connect(_on_crate_collected)
+	Events.reroll_collected.connect(func(amount: int) -> void: upgrades.rerolls += amount)
 	# Deferred: these fire from inside the enemy/projectile update loops, and the
 	# handlers mutate those same collections.
 	Events.player_died.connect(_on_player_died, CONNECT_DEFERRED)
@@ -121,6 +122,7 @@ func _build_ui() -> void:
 
 	level_up_screen = LevelUpScreen.new()
 	add_child(level_up_screen)
+	level_up_screen.setup(upgrades)
 	level_up_screen.offer_chosen.connect(_on_offer_chosen)
 
 	pause_menu = PauseMenu.new()

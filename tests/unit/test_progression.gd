@@ -93,3 +93,67 @@ func test_evolution_requirements() -> void:
 		for o in ups.build_candidates():
 			check(o.kind == UpgradeOffer.Kind.PASSIVE, "no weapon offers once evolved: %s" % o.title)
 	await free_game(game)
+
+
+# --- Rerolls ------------------------------------------------------------------
+
+func test_runs_start_without_rerolls() -> void:
+	var game := make_game()
+	check_eq(game.upgrades.rerolls, 0, "starting rerolls")
+	await free_game(game)
+
+
+func test_reroll_spends_a_charge() -> void:
+	var game := make_game()
+	var ups := game.upgrades
+	ups.rerolls = 1
+	check_eq(ups.reroll(3).size(), 3, "reroll gives a full set")
+	check_eq(ups.rerolls, 0, "reroll spent")
+	check(ups.reroll(3).is_empty(), "no reroll without charges")
+	await free_game(game)
+
+
+func test_elite_drops_a_reroll() -> void:
+	var game := make_game()
+	var ctx := game.ctx
+	var elite: EnemyData = load("res://resources/enemies/bureaucrat.tres")
+	check(elite.reroll_drops > 0, "elite has a reroll drop")
+	ctx.pickups.drop_rewards(elite, ctx.player.position + Vector2(12, 0))
+	var rerolls := ctx.pickups.active.filter(func(p: Pickup) -> bool: return p.kind == Pickup.Kind.REROLL)
+	check_eq(rerolls.size(), 1, "one reroll pickup dropped")
+	var normal: EnemyData = load("res://resources/enemies/dry_one.tres")
+	check_eq(normal.reroll_drops, 0, "normal enemies drop no rerolls")
+	await free_game(game)
+
+
+func test_reroll_pickup_adds_a_charge() -> void:
+	var game := make_game()
+	var ctx := game.ctx
+	ctx.pickups.spawn(Pickup.Kind.REROLL, ctx.player.position + Vector2(12, 0), 1.0)
+	for i in 60:
+		await tree.process_frame
+	check_eq(ctx.pickups.active.size(), 0, "pickup collected")
+	check_eq(game.upgrades.rerolls, 1, "reroll gained")
+	await free_game(game)
+
+
+func test_reroll_button_shows_only_with_charges() -> void:
+	var game := make_game()
+	var screen := game.level_up_screen
+	RunState.add_xp(RunState.xp_required(1))
+	await tree.process_frame
+	check(screen.visible, "level-up opened")
+	check(not screen._reroll_button.visible, "hidden with 0 rerolls")
+	screen.visible = false
+	game._choosing = false
+	game.upgrades.rerolls = 2
+	RunState.add_xp(RunState.xp_required(2))
+	await tree.process_frame
+	check(screen._reroll_button.visible, "shown with rerolls")
+	screen._open_time = 0
+	var before := screen.current_offers
+	screen._reroll_button.pressed.emit()
+	check_eq(game.upgrades.rerolls, 1, "reroll spent")
+	check(screen.current_offers != before and screen.current_offers.size() == 3, "cards replaced")
+	check(screen.visible and tree.paused, "still choosing")
+	await free_game(game)

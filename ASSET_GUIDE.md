@@ -67,7 +67,7 @@ Final targets: 4-frame walk loops, optional 1-frame hurt. `EnemyData.hframes` an
 
 `xp_small.png` 6×5 (blue) · `xp_medium.png` 8×8 (green) · `xp_large.png` 10×10 (gold) ·
 `coin.png` 8×8 · `kristall.png` 8×12 (sparkling-water can) · `magnet.png` 10×7 ·
-`supply_crate.png` 16×12. Hierarchy must stay obvious: bigger + warmer = more valuable.
+`supply_crate.png` 16×12 · `reroll.png` 9×9 (reroll token dropped by elites; stand-in die, design is open). Hierarchy must stay obvious: bigger + warmer = more valuable.
 
 ## Environment (`assets/sprites/environment/`)
 

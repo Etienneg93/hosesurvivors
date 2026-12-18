@@ -1,6 +1,6 @@
 class_name PickupManager
 extends Node2D
-## XP droplets, coins, healing cans, magnets and supply crates.
+## XP droplets, coins, healing cans, magnets, supply crates and reroll dice.
 ## Pickups idle until the player's pickup radius touches them, then home in.
 
 const TEX_XP_SMALL := preload("res://assets/sprites/pickups/xp_small.png")
@@ -10,6 +10,7 @@ const TEX_COIN := preload("res://assets/sprites/pickups/coin.png")
 const TEX_HEAL := preload("res://assets/sprites/pickups/kristall.png")
 const TEX_CRATE := preload("res://assets/sprites/pickups/supply_crate.png")
 const TEX_MAGNET := preload("res://assets/sprites/pickups/magnet.png")
+const TEX_REROLL := preload("res://assets/sprites/pickups/reroll.png")
 
 const MAX_XP_PICKUPS := 350
 const COLLECT_DISTANCE := 7.0
@@ -43,6 +44,8 @@ func drop_rewards(data: EnemyData, pos: Vector2) -> void:
 		spawn(Pickup.Kind.COIN, pos, 1.0 if data.tier == EnemyData.Tier.NORMAL else 10.0, 12.0)
 	if data.drops_crate:
 		spawn(Pickup.Kind.CRATE, pos, 1.0)
+	if data.reroll_drops > 0:
+		spawn(Pickup.Kind.REROLL, pos, float(data.reroll_drops), 24.0)
 	elif randf() < HEAL_DROP_CHANCE:
 		spawn(Pickup.Kind.HEAL, pos, HEAL_AMOUNT, 10.0)
 	elif randf() < MAGNET_DROP_CHANCE:
@@ -80,6 +83,8 @@ func _texture_for(kind: Pickup.Kind, value: float) -> Texture2D:
 			return TEX_CRATE
 		Pickup.Kind.MAGNET:
 			return TEX_MAGNET
+		Pickup.Kind.REROLL:
+			return TEX_REROLL
 	if value >= 20.0:
 		return TEX_XP_LARGE
 	return TEX_XP_MEDIUM if value >= 4.0 else TEX_XP_SMALL
@@ -141,6 +146,10 @@ func _collect(p: Pickup) -> void:
 		Pickup.Kind.CRATE:
 			AudioManager.play(&"crate_open")
 			Events.crate_collected.emit()
+		Pickup.Kind.REROLL:
+			AudioManager.play(&"coin_pickup", -2.0)
+			Events.reroll_collected.emit(int(p.value))
+			ctx.numbers.show_text(p.position, "+%d REROLL" % int(p.value), UiTheme.WATER_LIGHT)
 	var last: Pickup = active[active.size() - 1]
 	active[p.index] = last
 	last.index = p.index

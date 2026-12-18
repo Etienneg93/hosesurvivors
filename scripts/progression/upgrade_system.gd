@@ -3,6 +3,7 @@ extends RefCounted
 ## Builds level-up offers and applies the chosen one.
 ## Offers are weighted, never repeat within a roll, and never include maxed-out
 ## or otherwise invalid options. Evolutions appear once their requirements are met.
+## Also holds the run's reroll charges for the level-up screen.
 
 const WEIGHT_WEAPON_LEVEL := 1.6
 const WEIGHT_NEW_WEAPON := 1.2
@@ -12,12 +13,14 @@ var pool: UpgradePool
 var player: Player
 var passive_levels: Dictionary = {}  # StringName -> int
 var rng := RandomNumberGenerator.new()
+var rerolls: int = 0
 
 
 func _init(p_pool: UpgradePool, p_player: Player) -> void:
 	pool = p_pool
 	player = p_player
 	rng.randomize()
+	rerolls = pool.base_rerolls
 
 
 func get_passive_level(id: StringName) -> int:
@@ -79,6 +82,14 @@ func roll_offers(count: int = 3) -> Array[UpgradeOffer]:
 		picked.append(_consumable_offer(pool.fallbacks[f]))
 		f += 1
 	return picked
+
+
+## Spends a reroll and returns a fresh set, or an empty array if none are left.
+func reroll(count: int = 3) -> Array[UpgradeOffer]:
+	if rerolls <= 0:
+		return []
+	rerolls -= 1
+	return roll_offers(count)
 
 
 func apply(offer: UpgradeOffer) -> void:

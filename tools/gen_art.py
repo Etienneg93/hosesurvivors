@@ -284,6 +284,14 @@ def gen_enemies():
 # --------------------------------------------------------------------------
 # Projectiles, pickups, effects
 # --------------------------------------------------------------------------
+def gen_reroll():
+    # Reroll token dropped by elites. Stand-in only (a plain die); replace freely.
+    save(from_ascii([
+        ".OOOOOOO.", "OWWWWWWWO", "OWbWWWWWO", "OWWWWWWWO", "OWWWbWWWO",
+        "OWWWWWWWO", "OWWWWWbWO", "OwwwwwwwO", ".OOOOOOO.",
+    ], {"O": (20, 30, 60), "W": (240, 246, 255), "w": (170, 190, 220), "b": (54, 140, 240)}), "pickups/reroll.png")
+
+
 def gen_small():
     water = {"b": (36, 104, 214), "B": (84, 172, 255), "W": (224, 246, 255)}
     save(from_ascii(["..bbBBBBWW..", ".bbBBBBBWWWW.", "bbBBBBBWWWWWW", ".bbBBBBBWWWW.", "..bbBBBBWW.."], water), "weapons/water_droplet.png")
@@ -331,6 +339,7 @@ def gen_small():
     save(from_ascii(["..OOOOOO..", ".OMMMMMMO.", "OMRMOOMBMO", "OMRMOOMBMO", "OMRMOOMBMO", "OWWO..OWWO", ".OO....OO."],
                     {"O": (20, 16, 30), "M": (150, 150, 165), "R": (220, 50, 50), "B": (60, 110, 230),
                      "W": (240, 240, 240)}), "pickups/magnet.png")
+    gen_reroll()
 
     # soft shadow blob
     sh = Image.new("RGBA", (16, 6), T)

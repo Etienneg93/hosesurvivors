@@ -44,7 +44,8 @@
 - [ ] Generic `ProjectileWeapon`, `AuraWeapon`, `OrbitWeapon` behaviors
 - [ ] Outlook Overload, Teams Notification, Kristall Overdose
 - [ ] Meeting Invites, Outlook Demons, Corrupted Memes
-- [ ] Rarity tiers, reroll/banish
+- [x] Reroll (elite drops)
+- [ ] Rarity tiers, banish (once the upgrade pool is big enough to want it)
 - [ ] Options menu
 - [ ] Hit-stop and status effects
 - [ ] Windows export preset

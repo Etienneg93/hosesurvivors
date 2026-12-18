@@ -15,6 +15,15 @@
   - FULLSCREEN button on the web title screen; mobile web-app meta tags; no page
     bounce, text selection or long-press menus.
 - Touch tests (`tests/unit/test_touch.gd`) and a `--touch` flag for the screenshot tool.
+- Rerolls on the level-up screen:
+  - Runs start with no rerolls. Each Corporate Bureaucrat elite drops a reroll die
+    (`EnemyData.reroll_drops`); walk over it to bank one.
+  - While you have rerolls, a REROLL (n) button under the cards draws a fresh set.
+    Also works on supply-drop choices, with mouse, keyboard/gamepad and touch.
+  - Starting rerolls are set on `UpgradePool.base_rerolls` (0) so the planned shop can
+    add to them.
+  - Stand-in sprite `pickups/reroll.png` (a plain die from `tools/gen_art.py`); the
+    token's look is open, see ASSET_GUIDE.
 
 ### Fixed
 - Phones held upright could get stuck on the "rotate your device" screen, for example

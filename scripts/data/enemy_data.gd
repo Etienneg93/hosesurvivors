@@ -27,4 +27,6 @@ enum Tier { NORMAL, ELITE, BOSS }
 @export var xp_value: int = 1
 @export var coin_chance: float = 0.02
 @export var drops_crate: bool = false
+## Reroll tokens dropped on death (spent on the level-up screen).
+@export var reroll_drops: int = 0
 @export var death_color: Color = Color(0.8, 0.65, 0.45)

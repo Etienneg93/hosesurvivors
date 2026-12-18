@@ -8,3 +8,5 @@ extends Resource
 @export var fallbacks: Array[UpgradeData] = []
 @export var max_weapons: int = 6
 @export var max_passives: int = 6
+## Rerolls the player starts each run with. Elites drop more (EnemyData.reroll_drops).
+@export var base_rerolls: int = 0

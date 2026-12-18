@@ -1,6 +1,7 @@
 class_name LevelUpScreen
 extends CanvasLayer
 ## Three-card upgrade picker. Runs while the tree is paused.
+## A REROLL button appears under the cards while the player has rerolls.
 
 signal offer_chosen(offer: UpgradeOffer)
 
@@ -11,7 +12,9 @@ var _root: Control
 var _title: Label
 var _subtitle: Label
 var _cards: HBoxContainer
+var _reroll_button: Button
 var _open_time: int = 0
+var upgrades: UpgradeSystem
 var current_offers: Array[UpgradeOffer] = []
 
 
@@ -45,12 +48,28 @@ func _ready() -> void:
 	_cards.position = Vector2(0, 110)
 	_cards.size = Vector2(640, CARD_SIZE.y)
 	frame.add_child(_cards)
+	_reroll_button = MenuHelpers.button("", _on_reroll, 120.0)
+	_reroll_button.position = Vector2(320 - 60, 110 + CARD_SIZE.y + 14)
+	frame.add_child(_reroll_button)
+	_reroll_button.visible = false
+
+
+func setup(p_upgrades: UpgradeSystem) -> void:
+	upgrades = p_upgrades
 
 
 func open(offers: Array[UpgradeOffer], title: String, subtitle: String) -> void:
-	current_offers = offers
 	_title.text = title
 	_subtitle.text = subtitle
+	_show_offers(offers)
+	visible = true
+	_open_time = Time.get_ticks_msec()
+	_root.modulate.a = 0.0
+	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
+
+
+func _show_offers(offers: Array[UpgradeOffer]) -> void:
+	current_offers = offers
 	for child in _cards.get_children():
 		_cards.remove_child(child)
 		child.queue_free()
@@ -60,12 +79,11 @@ func open(offers: Array[UpgradeOffer], title: String, subtitle: String) -> void:
 		_cards.add_child(card)
 		if first == null:
 			first = card
-	visible = true
-	_open_time = Time.get_ticks_msec()
+	_reroll_button.visible = upgrades != null and upgrades.rerolls > 0
+	if upgrades != null:
+		_reroll_button.text = "REROLL (%d)" % upgrades.rerolls
 	if first != null:
 		first.grab_focus.call_deferred()
-	_root.modulate.a = 0.0
-	create_tween().tween_property(_root, "modulate:a", 1.0, 0.15)
 
 
 func _make_card(offer: UpgradeOffer) -> Button:
@@ -114,9 +132,21 @@ func _make_card(offer: UpgradeOffer) -> Button:
 	return card
 
 
+## Ignore presses in the first moments so a mashed button can't pick blindly.
+func _locked() -> bool:
+	return not visible or Time.get_ticks_msec() - _open_time < int(INPUT_LOCK * 1000.0)
+
+
+func _on_reroll() -> void:
+	if _locked():
+		return
+	var offers := upgrades.reroll(current_offers.size())
+	if not offers.is_empty():
+		_show_offers(offers)
+
+
 func _choose(offer: UpgradeOffer) -> void:
-	# Ignore presses in the first moments so a mashed button can't pick blindly.
-	if not visible or Time.get_ticks_msec() - _open_time < int(INPUT_LOCK * 1000.0):
+	if _locked():
 		return
 	visible = false
 	AudioManager.play(&"ui_select")

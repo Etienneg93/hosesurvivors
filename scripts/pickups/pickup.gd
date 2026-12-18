@@ -2,7 +2,7 @@ class_name Pickup
 extends Sprite2D
 ## Pooled pickup instance. Updated by PickupManager.
 
-enum Kind { XP, COIN, HEAL, CRATE, MAGNET }
+enum Kind { XP, COIN, HEAL, CRATE, MAGNET, REROLL }
 
 var kind: Kind
 var value: float
