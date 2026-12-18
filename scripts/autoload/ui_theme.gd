@@ -13,6 +13,9 @@ const TEXT_DIM := Color("9aa0b8")
 const DANGER := Color("e2483c")
 const GOOD := Color("58d68a")
 const INK := Color("0a0810")
+## Upgrade rarity tiers, indexed by UpgradeData.Rarity. Common uses the normal card look.
+const RARITY_COLORS: Array[Color] = [Color("9aa0b8"), Color("58d68a"), Color("4a86ff"), Color("b466ff"), Color("ffb020")]
+const RARITY_NAMES: Array[String] = ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"]
 
 var font_title: FontFile
 var font_body: FontFile

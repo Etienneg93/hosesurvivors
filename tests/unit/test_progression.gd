@@ -93,3 +93,95 @@ func test_evolution_requirements() -> void:
 		for o in ups.build_candidates():
 			check(o.kind == UpgradeOffer.Kind.PASSIVE, "no weapon offers once evolved: %s" % o.title)
 	await free_game(game)
+
+
+# --- Rarity tiers -------------------------------------------------------------
+
+func test_rarity_rolls_follow_pool_weights() -> void:
+	var game := make_game()
+	var ups := game.upgrades
+	ups.rng.seed = 11
+	var counts := [0, 0, 0, 0, 0]
+	var n := 20000
+	for i in n:
+		counts[ups.roll_rarity()] += 1
+	var total := 0.0
+	for w in ups.pool.rarity_weights:
+		total += w
+	for t in counts.size():
+		var expected := ups.pool.rarity_weights[t] / total
+		check_near(float(counts[t]) / n, expected, "tier %d share" % t, 0.01)
+	await free_game(game)
+
+
+func test_scaled_amounts() -> void:
+	var pct := StatModifier.new()
+	pct.mode = StatModifier.Mode.PERCENT
+	pct.amount = 0.2
+	check_near(UpgradeSystem.scaled_amount(pct, 1.6), 0.32, "percent scales linearly")
+	var mult := StatModifier.new()
+	mult.mode = StatModifier.Mode.MULT
+	mult.amount = 0.92
+	check_near(UpgradeSystem.scaled_amount(mult, 3.0), 0.92 * 0.92 * 0.92, "mult is raised to the power")
+
+
+## Every scalable passive's description must state its Common bonus as the first number,
+## or tiered cards would show the wrong value.
+func test_descriptions_match_modifiers() -> void:
+	var pool: UpgradePool = load("res://resources/upgrades/upgrade_pool.tres")
+	var re := RegEx.create_from_string("\\d+(\\.\\d+)?")
+	for u in pool.passives:
+		if not u.scales_with_rarity:
+			continue
+		var m := re.search(u.description)
+		check(m != null, "%s description has a number" % u.id)
+		if m == null:
+			continue
+		var n := float(m.get_string())
+		var mod := u.modifiers[0]
+		var ok := false
+		match mod.mode:
+			StatModifier.Mode.PERCENT:
+				ok = is_equal_approx(n, mod.amount * 100.0)
+			StatModifier.Mode.FLAT:
+				ok = is_equal_approx(n, mod.amount) or is_equal_approx(n, mod.amount * 100.0)
+			StatModifier.Mode.MULT:
+				ok = is_equal_approx(n, (1.0 - mod.amount) * 100.0)
+		check(ok, "%s: description says %s but modifier is %s" % [u.id, n, mod.amount])
+		check_eq(UpgradeSystem.scaled_description(u, 1.0), u.description, "%s common text unchanged" % u.id)
+
+
+func test_scaled_descriptions() -> void:
+	var pressure: UpgradeData = load("res://resources/upgrades/industrial_pressure.tres")
+	check_eq(UpgradeSystem.scaled_description(pressure, 1.6).left(5), "+32% ", "rare pressure text")
+	var inbox: UpgradeData = load("res://resources/upgrades/inbox_zero.tres")
+	check(UpgradeSystem.scaled_description(inbox, 3.0).contains("22%"), "legendary cooldown text")
+	var regen: UpgradeData = load("res://resources/upgrades/hydration_nation.tres")
+	check(UpgradeSystem.scaled_description(regen, 1.3).contains("+0.8 "), "uncommon regen text")
+
+
+func test_tiered_passive_applies_scaled_bonus() -> void:
+	var game := make_game()
+	var ups := game.upgrades
+	var stats := game.ctx.player.stats
+	var before := stats.get_stat(Stats.MOVE_SPEED)
+	var sprint: UpgradeData = load("res://resources/upgrades/sprint_planning.tres")
+	var offer := ups._passive_offer(sprint, 0)
+	offer.rarity = UpgradeData.Rarity.LEGENDARY
+	offer.multiplier = ups.pool.rarity_multipliers[UpgradeData.Rarity.LEGENDARY]
+	ups.apply(offer)
+	check_near(stats.get_stat(Stats.MOVE_SPEED), before * (1.0 + 0.1 * offer.multiplier), "legendary +30% move speed", 0.01)
+	check_eq(ups.get_passive_level(sprint.id), 1, "still one level")
+	await free_game(game)
+
+
+func test_whole_number_upgrades_never_roll_a_tier() -> void:
+	var game := make_game()
+	var ups := game.upgrades
+	ups.rng.seed = 2
+	var council: UpgradeData = load("res://resources/upgrades/council_approval.tres")
+	for i in 300:
+		var o := ups._passive_offer(council, 0)
+		check_eq(o.rarity, UpgradeData.Rarity.COMMON, "council approval tier")
+		check_eq(o.multiplier, 1.0, "council approval multiplier")
+	await free_game(game)

@@ -3,6 +3,7 @@ extends RefCounted
 ## Builds level-up offers and applies the chosen one.
 ## Offers are weighted, never repeat within a roll, and never include maxed-out
 ## or otherwise invalid options. Evolutions appear once their requirements are met.
+## Passive offers roll a rarity tier that scales the bonus of that one level.
 
 const WEIGHT_WEAPON_LEVEL := 1.6
 const WEIGHT_NEW_WEAPON := 1.2
@@ -92,7 +93,7 @@ func apply(offer: UpgradeOffer) -> void:
 		UpgradeOffer.Kind.PASSIVE:
 			passive_levels[offer.upgrade.id] = get_passive_level(offer.upgrade.id) + 1
 			for modifier in offer.upgrade.modifiers:
-				player.stats.apply(modifier)
+				player.stats.add_modifier(modifier.stat, modifier.mode, scaled_amount(modifier, offer.multiplier))
 		UpgradeOffer.Kind.CONSUMABLE:
 			if offer.upgrade.heal_amount > 0.0:
 				player.heal(offer.upgrade.heal_amount)
@@ -149,9 +150,51 @@ func _passive_offer(upgrade: UpgradeData, current_level: int) -> UpgradeOffer:
 	o.title = upgrade.display_name
 	o.icon = upgrade.icon
 	o.level_text = "NEW" if current_level == 0 else "LV %d > %d" % [current_level, current_level + 1]
-	o.description = upgrade.description
 	o.weight = upgrade.weight
+	if upgrade.scales_with_rarity:
+		o.rarity = roll_rarity()
+		o.multiplier = pool.rarity_multipliers[o.rarity]
+	o.description = scaled_description(upgrade, o.multiplier)
 	return o
+
+
+func roll_rarity() -> UpgradeData.Rarity:
+	var weights := pool.rarity_weights
+	var total := 0.0
+	for w in weights:
+		total += w
+	var roll := rng.randf() * total
+	for i in weights.size():
+		roll -= weights[i]
+		if roll < 0.0:
+			return i as UpgradeData.Rarity
+	return UpgradeData.Rarity.COMMON
+
+
+## PERCENT and FLAT bonuses multiply; MULT ones (e.g. cooldown x0.92) are raised to the power,
+## so a 3x Legendary cooldown cut is 0.92^3, not 0.92*3.
+static func scaled_amount(modifier: StatModifier, multiplier: float) -> float:
+	if modifier.mode == StatModifier.Mode.MULT:
+		return pow(modifier.amount, multiplier)
+	return modifier.amount * multiplier
+
+
+## Rewrites the first number in the description to match the scaled bonus.
+## Descriptions are written for one Common level ("+20% water damage."), so a linear
+## bonus scales the number directly; a MULT bonus is shown as its percent reduction.
+static func scaled_description(upgrade: UpgradeData, multiplier: float) -> String:
+	if is_equal_approx(multiplier, 1.0) or upgrade.modifiers.is_empty():
+		return upgrade.description
+	var re := RegEx.create_from_string("\\d+(\\.\\d+)?")
+	var m := re.search(upgrade.description)
+	if m == null:
+		return upgrade.description
+	var first := upgrade.modifiers[0]
+	var value := float(m.get_string()) * multiplier
+	if first.mode == StatModifier.Mode.MULT:
+		value = (1.0 - pow(first.amount, multiplier)) * 100.0
+	var text := str(roundi(value)) if value >= 3.0 else str(snappedf(value, 0.1))
+	return upgrade.description.substr(0, m.get_start()) + text + upgrade.description.substr(m.get_end())
 
 
 func _consumable_offer(upgrade: UpgradeData) -> UpgradeOffer:

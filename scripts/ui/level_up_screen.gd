@@ -55,13 +55,20 @@ func open(offers: Array[UpgradeOffer], title: String, subtitle: String) -> void:
 		_cards.remove_child(child)
 		child.queue_free()
 	var first: Button = null
+	var best := UpgradeData.Rarity.COMMON
 	for offer in offers:
+		best = maxi(best, offer.rarity) as UpgradeData.Rarity
 		var card := _make_card(offer)
 		_cards.add_child(card)
 		if first == null:
 			first = card
 	visible = true
 	_open_time = Time.get_ticks_msec()
+	# A sting on top of the level-up sound when something good is on offer.
+	if best == UpgradeData.Rarity.LEGENDARY:
+		AudioManager.play(&"evolution", -6.0)
+	elif best >= UpgradeData.Rarity.RARE:
+		AudioManager.play(&"crate_open", -4.0)
 	if first != null:
 		first.grab_focus.call_deferred()
 	_root.modulate.a = 0.0
@@ -70,13 +77,23 @@ func open(offers: Array[UpgradeOffer], title: String, subtitle: String) -> void:
 
 func _make_card(offer: UpgradeOffer) -> Button:
 	var special := offer.is_special()
+	var tiered := offer.rarity > UpgradeData.Rarity.COMMON
+	var tier_color := UiTheme.RARITY_COLORS[offer.rarity]
 	var card := Button.new()
 	card.custom_minimum_size = CARD_SIZE
 	card.focus_mode = Control.FOCUS_ALL
 	var border := UiTheme.BRASS if special else UiTheme.BRASS_DARK
-	card.add_theme_stylebox_override("normal", UiTheme.box(Color("3a2410") if special else UiTheme.NAVY, border, 1, 0))
-	card.add_theme_stylebox_override("hover", UiTheme.box(Color("2a3a78"), UiTheme.WATER, 2, 0))
-	card.add_theme_stylebox_override("focus", UiTheme.box(Color("2a3a78"), UiTheme.WATER, 2, 0))
+	var normal_bg := Color("3a2410") if special else UiTheme.NAVY
+	# Focus is a cream border (blue is taken by the Rare tier).
+	var focus_border := UiTheme.TEXT
+	if tiered:
+		# Tinted background and a border in the tier colour; focus keeps the colour, thicker and brighter.
+		normal_bg = UiTheme.NAVY.lerp(tier_color, 0.16)
+		border = tier_color
+		focus_border = tier_color.lightened(0.45)
+	card.add_theme_stylebox_override("normal", UiTheme.box(normal_bg, border, 2 if tiered else 1, 0))
+	card.add_theme_stylebox_override("hover", UiTheme.box(Color("2a3a78"), focus_border, 3 if tiered else 2, 0))
+	card.add_theme_stylebox_override("focus", UiTheme.box(Color("2a3a78"), focus_border, 3 if tiered else 2, 0))
 	card.add_theme_stylebox_override("pressed", UiTheme.box(UiTheme.NAVY_LIGHT, UiTheme.BRASS, 2, 0))
 	card.pressed.connect(_choose.bind(offer))
 	card.focus_entered.connect(func() -> void: AudioManager.play(&"ui_move", -8.0, 0.0))
@@ -91,7 +108,15 @@ func _make_card(offer: UpgradeOffer) -> Button:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(icon)
 
-	var tag := UiTheme.label(offer.level_text, 8, UiTheme.BRASS if special else UiTheme.WATER)
+	if offer.rarity >= UpgradeData.Rarity.EPIC:
+		card.add_child(_glow(tier_color))
+
+	var tag_text := offer.level_text
+	var tag_color := UiTheme.BRASS if special else UiTheme.WATER
+	if tiered:
+		tag_text = "%s  %s" % [UiTheme.RARITY_NAMES[offer.rarity], offer.level_text]
+		tag_color = tier_color
+	var tag := UiTheme.label(tag_text, 8, tag_color)
 	tag.position = Vector2(0, 50)
 	tag.size = Vector2(CARD_SIZE.x, 10)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -112,6 +137,21 @@ func _make_card(offer: UpgradeOffer) -> Button:
 	desc.position = Vector2(8, 92)
 	desc.size = Vector2(CARD_SIZE.x - 16, 54)
 	return card
+
+
+## Pulsing inner frame for Epic and Legendary cards (runs while the game is paused).
+func _glow(color: Color) -> Panel:
+	var glow := Panel.new()
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.position = Vector2(4, 4)
+	glow.size = CARD_SIZE - Vector2(8, 8)
+	var box := UiTheme.box(Color(color, 0.14), color.lightened(0.3), 2, 0)
+	glow.add_theme_stylebox_override("panel", box)
+	glow.ready.connect(func() -> void:
+		var tween := glow.create_tween().set_loops()
+		tween.tween_property(glow, "modulate:a", 0.2, 0.6).set_trans(Tween.TRANS_SINE)
+		tween.tween_property(glow, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE))
+	return glow
 
 
 func _choose(offer: UpgradeOffer) -> void:

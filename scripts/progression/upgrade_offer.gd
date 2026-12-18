@@ -12,6 +12,9 @@ var icon: Texture2D
 var weight: float = 1.0
 var weapon: WeaponData
 var upgrade: UpgradeData
+## Passive offers only: the rolled tier and how much it scales the bonus.
+var rarity: UpgradeData.Rarity = UpgradeData.Rarity.COMMON
+var multiplier: float = 1.0
 
 
 func is_special() -> bool:

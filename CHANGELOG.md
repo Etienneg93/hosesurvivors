@@ -15,6 +15,16 @@
   - FULLSCREEN button on the web title screen; mobile web-app meta tags; no page
     bounce, text selection or long-press menus.
 - Touch tests (`tests/unit/test_touch.gd`) and a `--touch` flag for the screenshot tool.
+- Rarity tiers for passive upgrades on the level-up screen:
+  - Each passive card rolls a tier: Common (60%), Uncommon (25%, green), Rare (10%, blue),
+    Epic (4%, purple) or Legendary (1%, gold). The tier scales that level's bonus by
+    1.0 / 1.3 / 1.6 / 2.0 / 3.0x; cooldown-style multipliers are raised to that power.
+  - Card shows the tier name, a coloured border and tint; Epic and Legendary pulse.
+    A sound sting plays when a Rare or better card is offered.
+  - Card text shows the scaled number ("+32% water damage").
+  - Odds and multipliers are `UpgradePool.rarity_weights` / `rarity_multipliers`.
+    `UpgradeData.scales_with_rarity` turns it off per upgrade (off for +1 projectile).
+  - Card focus is now a cream border instead of blue, so it can't be mistaken for Rare.
 
 ### Fixed
 - Phones held upright could get stuck on the "rotate your device" screen, for example
