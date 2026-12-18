@@ -135,8 +135,9 @@ jobs:
           cd "$site"
           git add -A
           if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Preview builds:${TODO:- cleanup}"
-            git push -q origin gh-pages
+            # One commit with no history, so old 38 MB wasm files don't pile up in the repo.
+            commit=$(git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
+              commit-tree "$(git write-tree)" -m "Preview builds:${TODO:- cleanup}")
+            git push -q -f origin "$commit:refs/heads/gh-pages"
           fi
           [ -z "$failed" ] || exit 1
