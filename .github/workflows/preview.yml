@@ -4,14 +4,15 @@
 #   https://<owner>.github.io/<repo>/                  index of all builds
 #   https://<owner>.github.io/<repo>/<branch>/         one build ("/" in names becomes "-")
 # One-time setup: Settings -> Pages -> Source: "Deploy from a branch", branch gh-pages, / (root).
-# GitHub only runs workflows from the default branch for schedule/create, so this file
-# lives on main and checks every branch: a new or updated branch is live within ~10 minutes.
+# A push runs the workflow file from the pushed commit, and feature branches don't carry
+# this file (it must never reach an upstream PR). So builds are triggered by pushing to
+# main, by force-pushing a throwaway commit to `preview-trigger` (no effect on main), by the
+# schedule, or by "Run workflow". Each run checks every branch and rebuilds what changed.
 name: Preview builds
 
 on:
   push:
-    branches: [main]
-  create:
+    branches: [main, preview-trigger]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
@@ -41,7 +42,7 @@ jobs:
           git fetch -q origin gh-pages:gh-pages 2>/dev/null || true
           todo=""
           for b in $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin); do
-            case "$b" in HEAD|gh-pages) continue ;; esac
+            case "$b" in HEAD|gh-pages|preview-trigger) continue ;; esac
             slug="${b//\//-}"
             sha=$(git rev-parse "refs/remotes/origin/$b")
             built=$(git show "gh-pages:$slug/.sha" 2>/dev/null || true)
