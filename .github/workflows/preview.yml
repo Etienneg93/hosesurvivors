@@ -1,0 +1,142 @@
+# FORK ONLY - not part of any upstream PR.
+# Builds every branch of this fork for the browser and publishes it to GitHub Pages
+# under its own folder, so a feature can be played before it is proposed upstream:
+#   https://<owner>.github.io/<repo>/                  index of all builds
+#   https://<owner>.github.io/<repo>/<branch>/         one build ("/" in names becomes "-")
+# One-time setup: Settings -> Pages -> Source: "Deploy from a branch", branch gh-pages, / (root).
+# GitHub only runs workflows from the default branch for schedule/create, so this file
+# lives on main and checks every branch: a new or updated branch is live within ~10 minutes.
+name: Preview builds
+
+on:
+  push:
+    branches: [main]
+  create:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-builds
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.6.3
+
+jobs:
+  build:
+    if: github.ref != 'refs/heads/gh-pages'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find branches whose build is out of date
+        id: plan
+        run: |
+          git fetch -q origin gh-pages:gh-pages 2>/dev/null || true
+          todo=""
+          for b in $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin); do
+            case "$b" in HEAD|gh-pages) continue ;; esac
+            slug="${b//\//-}"
+            sha=$(git rev-parse "refs/remotes/origin/$b")
+            built=$(git show "gh-pages:$slug/.sha" 2>/dev/null || true)
+            if [ "$sha" != "$built" ]; then todo="$todo $b"; fi
+          done
+          # Builds whose branch was deleted.
+          live=" $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin | tr '/' '-' | tr '\n' ' ') "
+          stale=""
+          for d in $(git ls-tree -d --name-only gh-pages 2>/dev/null); do
+            case "$live" in *" $d "*) ;; *) stale="$stale $d" ;; esac
+          done
+          echo "Out of date:${todo:- none}  Stale:${stale:- none}"
+          echo "todo=$todo" >> "$GITHUB_OUTPUT"
+          if [ -n "$todo$stale" ]; then echo "work=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Cache Godot
+        if: steps.plan.outputs.todo != ''
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+
+      - name: Install Godot and web export templates
+        if: steps.plan.outputs.todo != '' && steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+          curl -sSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz templates/version.txt templates/web_nothreads_release.zip templates/web_nothreads_debug.zip
+          rm templates.tpz
+          dest=~/.local/share/godot/export_templates/$(cat templates/version.txt)
+          mkdir -p "$dest" && mv templates/* "$dest/"
+
+      - name: Build out-of-date branches into the gh-pages tree
+        if: steps.plan.outputs.work == '1'
+        env:
+          TODO: ${{ steps.plan.outputs.todo }}
+        run: |
+          site="$RUNNER_TEMP/site"
+          if git rev-parse -q --verify gh-pages >/dev/null; then
+            git worktree add -q "$site" gh-pages
+          else
+            git worktree add -q --orphan -b gh-pages "$site"
+          fi
+          touch "$site/.nojekyll"
+          failed=""
+          for b in $TODO; do
+            slug="${b//\//-}"
+            src="$RUNNER_TEMP/src-$slug"
+            git worktree add -q --detach "$src" "refs/remotes/origin/$b"
+            rm -rf "$site/$slug" && mkdir -p "$site/$slug"
+            ~/godot/godot --headless --path "$src" --import >/dev/null 2>&1 || true
+            if ~/godot/godot --headless --path "$src" --export-release "Web" "$site/$slug/index.html" \
+                && [ -f "$site/$slug/index.wasm" ]; then
+              git rev-parse "refs/remotes/origin/$b" > "$site/$slug/.sha"
+              git log -1 --format='%cs %s' "refs/remotes/origin/$b" > "$site/$slug/.info"
+            else
+              echo "::error::Export failed for $b"
+              rm -rf "$site/$slug"
+              failed="$failed $b"
+            fi
+            git worktree remove --force "$src"
+          done
+
+          # Drop builds of branches that no longer exist.
+          live=" $(git for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin | tr '/' '-' | tr '\n' ' ') "
+          for d in "$site"/*/; do
+            d=$(basename "$d")
+            case "$live" in *" $d "*) ;; *) rm -rf "$site/$d" ;; esac
+          done
+
+          # Index page.
+          {
+            echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            echo '<title>Preview builds</title>'
+            echo '<style>body{font:16px system-ui;background:#12162b;color:#f2ead8;max-width:720px;margin:40px auto;padding:0 16px}a{color:#54acff}li{margin:10px 0}small{color:#9aa0b8}</style>'
+            echo '<h1>Preview builds</h1><ul>'
+            for d in $(ls -d "$site"/*/ 2>/dev/null | xargs -rn1 basename | sort); do
+              info=$(sed 's/&/\&amp;/g;s/</\&lt;/g' "$site/$d/.info" 2>/dev/null)
+              echo "<li><a href=\"$d/\">$d</a><br><small>$info</small></li>"
+            done
+            echo '</ul>'
+          } > "$site/index.html"
+
+          cd "$site"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Preview builds:${TODO:- cleanup}"
+            git push -q origin gh-pages
+          fi
+          [ -z "$failed" ] || exit 1

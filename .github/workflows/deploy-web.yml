@@ -21,6 +21,8 @@ env:
 
 jobs:
   build:
+    # Fork: previews are built by preview.yml instead (Pages serves the gh-pages branch).
+    if: github.repository == 'bohem0nd/hosesurvivors'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
